@@ -2,8 +2,10 @@ local Runtime = {}
 Runtime.__index = Runtime
 function Runtime.new()
     local self = setmetatable({}, Runtime)
-    self.Gui = rawget(_G, "Instance") and Instance or nil
-    self.UserInput = rawget(_G, "game") and pcall(function() return game:GetService("UserInputService") end) or false
+    local ok, instanceFactory = pcall(function() return Instance end)
+    self.Gui = ok and instanceFactory and instanceFactory.new and instanceFactory or nil
+    local inputOk = pcall(function() return game:GetService("UserInputService") end)
+    self.UserInput = inputOk
     return self
 end
 function Runtime:HasGui() return self.Gui ~= nil end

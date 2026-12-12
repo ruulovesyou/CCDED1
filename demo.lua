@@ -62,6 +62,7 @@ local function addGui(item, parent)
     if not window or not window.Content then return end
     local runtime = window.Library.Runtime
     local gui = runtime:Create(guiClass(item.Kind)); gui.Name = item.Name; gui.Size = UDim2.new(1, -6, 0, 28); gui.BackgroundColor3 = Color3.fromRGB(36, 36, 36)
+    if not gui or type(gui.IsA) ~= "function" then return end
     local target = parent.Gui or window.Content
     gui.Parent = target
     if item.Kind == "Section" or item.Kind == "Group" then
@@ -132,8 +133,10 @@ local Runtime = {}
 Runtime.__index = Runtime
 function Runtime.new()
     local self = setmetatable({}, Runtime)
-    self.Gui = rawget(_G, "Instance") and Instance or nil
-    self.UserInput = rawget(_G, "game") and pcall(function() return game:GetService("UserInputService") end) or false
+    local ok, instanceFactory = pcall(function() return Instance end)
+    self.Gui = ok and instanceFactory and instanceFactory.new and instanceFactory or nil
+    local inputOk = pcall(function() return game:GetService("UserInputService") end)
+    self.UserInput = inputOk
     return self
 end
 function Runtime:HasGui() return self.Gui ~= nil end
