@@ -1,7 +1,19 @@
-# bebebe UI Library v0.1.0-alpha
+# CCD_UI v1.0.0-alpha
 
-Dependency-free Luau UI architecture with a capability-based runtime adapter. The source is organized into core systems, layout, components, and storage. Component objects expose `Get`, `Set`, `OnChanged`, `SetDisabled`, and `Destroy`.
+Dependency-free, modular Luau UI architecture with capability-gated Roblox rendering. The source is organized into components, utility services, themes, layout, and storage. Components expose `Get`, `Set`, `OnChanged`, locking, ordering, and removal contracts.
 
-Build with `node build.mjs`, then load `dist/Library.lua` in a Luau-compatible environment. Roblox rendering is intentionally capability-gated; the library remains usable for state, callbacks, and tests when GUI capabilities are unavailable.
+```lua
+local Library = require("Library")
+local window = Library:CreateWindow({ name = "Example UI", subtitle = "v1.0", theme = "dark" })
+local tab = window:CreateTab({ name = "General" })
+local toggle = tab:CreateToggle({ name = "Enabled", value = false, callback = print })
+toggle:Set(true)
+```
+
+Build with `node build.mjs`, then load `dist/Library.lua` or `dist/demo.lua` in a Luau-compatible environment. The generated files are standalone and contain no runtime filesystem imports. Roblox rendering is capability-gated; headless state and lifecycle behavior remains usable without GUI capabilities.
+
+Components: Window, Titlebar, Sidebar, Tab, Section, Group, Button, Toggle, Slider, Dropdown, Textbox/Input, Keybind, ColorPicker, Label, Paragraph, Divider, Stat, Progress, Console, Notification, Toast, Popup, and Tooltip.
+
+Live Roblox rendering is UNVERIFIED in this workspace because no Roblox runtime is available.
 
 Live Roblox behavior is UNVERIFIED in this workspace.

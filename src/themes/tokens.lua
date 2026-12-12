@@ -1,0 +1,1 @@
+return { WindowSize = {540, 360}, Background = '#151515', Panel = '#1C1C1C', Surface = '#242424', Hover = '#303030', Border = '#353535', Text = '#EEEEEE', Muted = '#999999', Accent = '#D4D4D4', Radius = 10, ComponentRadius = 6, Spacing = 6, Padding = 12, Animation = 0.18 }

@@ -1,0 +1,1 @@
+local t = require('tokens'); return { Name = 'light', Tokens = { Background = '#F5F5F5', Panel = '#FFFFFF', Surface = '#EAEAEA', Hover = '#DDDDDD', Border = '#CCCCCC', Text = '#171717', Muted = '#666666', Accent = '#333333', Radius = t.Radius, ComponentRadius = t.ComponentRadius, Spacing = t.Spacing, Padding = t.Padding, Animation = t.Animation } }
