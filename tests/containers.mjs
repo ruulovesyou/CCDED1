@@ -11,6 +11,10 @@ for (const name of constructors) {
 if (!factory.includes('function attach(container)')) throw new Error('container attachment helper missing');
 if (!factory.includes('while current do')) throw new Error('ancestor window resolution missing');
 if (!factory.includes('guiClass(kind)')) throw new Error('component GUI class mapping missing');
+if (!factory.includes('gui:IsA("TextLabel") or gui:IsA("TextButton") or gui:IsA("TextBox")')) throw new Error('text property validation missing');
+if (!factory.includes('local target = parent.Gui or window.Content')) throw new Error('nested GUI parent resolution missing');
+if (!factory.includes('UIListLayout')) throw new Error('layout spacing missing');
+if (!factory.includes('item.Lifecycle:Add')) throw new Error('GUI connection lifecycle ownership missing');
 if (!tab.includes('Factory.Attach(Tab)')) throw new Error('tab constructor inheritance missing');
 if (!tab.includes('Factory.CreateSection(self, config)')) throw new Error('section factory delegation missing');
 console.log(`container regression passed; ${constructors.length} constructors attached through Tab, Section, and Group paths`);

@@ -7,6 +7,7 @@ function Window.new(library, config)
         local frame = library.Runtime:Create("Frame"); frame.Name = "Window"; frame.Size = UDim2.fromOffset(540, 360); frame.Position = UDim2.fromScale(.5, .5); frame.AnchorPoint = Vector2.new(.5, .5); frame.BackgroundColor3 = Color3.fromRGB(21,21,21); frame.Parent = self.Gui; self.Frame = frame
         local title = library.Runtime:Create("TextLabel"); title.Name = "Title"; title.Text = self.Name; title.Size = UDim2.new(1, -24, 0, 30); title.Position = UDim2.fromOffset(12, 6); title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(238,238,238); title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = frame
         local content = library.Runtime:Create("ScrollingFrame"); content.Name = "Content"; content.Position = UDim2.fromOffset(12, 42); content.Size = UDim2.new(1, -24, 1, -54); content.BackgroundTransparency = 1; content.AutomaticCanvasSize = Enum.AutomaticSize.Y; content.CanvasSize = UDim2.new(); content.Parent = frame; self.Content = content
+        local layout = library.Runtime:Create("UIListLayout"); layout.Padding = UDim.new(0, 6); layout.SortOrder = Enum.SortOrder.LayoutOrder; layout.Parent = content
     end
     return self
 end

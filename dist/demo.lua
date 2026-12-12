@@ -61,17 +61,25 @@ local function addGui(item, parent)
     local window = windowOf(parent)
     if not window or not window.Content then return end
     local runtime = window.Library.Runtime
-    local gui = runtime:Create(guiClass(item.Kind)); gui.Name = item.Name; gui.Size = UDim2.new(1, -6, 0, 28); gui.BackgroundColor3 = Color3.fromRGB(36, 36, 36); gui.TextColor3 = Color3.fromRGB(238, 238, 238); gui.Parent = window.Content
-    if gui:IsA("GuiButton") or gui:IsA("TextBox") then gui.Text = tostring(item.Config.Text or item:Get() or item.Name) end
+    local gui = runtime:Create(guiClass(item.Kind)); gui.Name = item.Name; gui.Size = UDim2.new(1, -6, 0, 28); gui.BackgroundColor3 = Color3.fromRGB(36, 36, 36)
+    local target = parent.Gui or window.Content
+    gui.Parent = target
+    if item.Kind == "Section" or item.Kind == "Group" then
+        gui.AutomaticSize = Enum.AutomaticSize.Y
+        local layout = runtime:Create("UIListLayout"); layout.Padding = UDim.new(0, 6); layout.SortOrder = Enum.SortOrder.LayoutOrder; layout.Parent = gui
+    elseif gui:IsA("TextLabel") or gui:IsA("TextButton") or gui:IsA("TextBox") then
+        gui.TextColor3 = Color3.fromRGB(238, 238, 238); gui.Text = tostring(item.Config.Text or item:Get() or item.Name)
+    end
     item.Gui = gui
     if gui:IsA("GuiButton") then
-        gui.Activated:Connect(function()
+        item.Lifecycle:Add(gui.Activated:Connect(function()
             if item.Disabled or item.Locked then return end
             if item.Kind == "Toggle" then item:Set(not item:Get()) else item.Changed:Fire(item:Get(), nil, item) end
-        end)
+        end))
     elseif gui:IsA("TextBox") then
-        gui.FocusLost:Connect(function() if not item.Disabled and not item.Locked then item:Set(gui.Text) end end)
+        item.Lifecycle:Add(gui.FocusLost:Connect(function() if not item.Disabled and not item.Locked then item:Set(gui.Text) end end))
     end
+    item.Lifecycle:Add(function() if gui and gui.Parent then gui:Destroy() end end)
 end
 
 local function method(kind)
@@ -241,6 +249,7 @@ function Window.new(library, config)
         local frame = library.Runtime:Create("Frame"); frame.Name = "Window"; frame.Size = UDim2.fromOffset(540, 360); frame.Position = UDim2.fromScale(.5, .5); frame.AnchorPoint = Vector2.new(.5, .5); frame.BackgroundColor3 = Color3.fromRGB(21,21,21); frame.Parent = self.Gui; self.Frame = frame
         local title = library.Runtime:Create("TextLabel"); title.Name = "Title"; title.Text = self.Name; title.Size = UDim2.new(1, -24, 0, 30); title.Position = UDim2.fromOffset(12, 6); title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(238,238,238); title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = frame
         local content = library.Runtime:Create("ScrollingFrame"); content.Name = "Content"; content.Position = UDim2.fromOffset(12, 42); content.Size = UDim2.new(1, -24, 1, -54); content.BackgroundTransparency = 1; content.AutomaticCanvasSize = Enum.AutomaticSize.Y; content.CanvasSize = UDim2.new(); content.Parent = frame; self.Content = content
+        local layout = library.Runtime:Create("UIListLayout"); layout.Padding = UDim.new(0, 6); layout.SortOrder = Enum.SortOrder.LayoutOrder; layout.Parent = content
     end
     return self
 end
