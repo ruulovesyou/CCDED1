@@ -328,7 +328,7 @@ function Window:ToggleMinimize() self.Minimized = not self.Minimized; if self.Bo
 function Window:Show() self.Hidden = false; if self.Frame then self.Frame.Visible = true end; if self.Restore then self.Restore.Visible = false end; return self end
 function Window:Hide() self.Hidden = true; if self.Frame then self.Frame.Visible = false end; if self.Restore then self.Restore.Visible = true end; return self end
 function Window:ToggleHide() if self.Hidden then return self:Show() else return self:Hide() end end
-function Window:Unload() if self.Gui then self.Gui:Destroy(); self.Gui = nil end; return self:Destroy() end
+function Window:Unload() if self.Gui then self.Gui:Destroy(); self.Gui = nil end; if self.Tabs then self.Tabs:Destroy() end; Component.Destroy(self); return self end
 return Window
 
 end
