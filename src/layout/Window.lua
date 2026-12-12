@@ -45,7 +45,7 @@ function Window:CreateTab(config)
 end
 function Window:Navigate(tab)
     self.ActiveTab = tab
-    for _, item in ipairs(self.Tabs._items or {}) do if item.Gui then item.Gui.Visible = item == tab end; if item.Nav then item.Nav.TextColor3 = self.Library.Theme:Color(item == tab and "Text" or "Muted"); item.Nav.BackgroundColor3 = self.Library.Theme:Color(item == tab and "Component" or "Surface") end end
+    for _, item in ipairs(self.Tabs.Items or {}) do if item.Gui then item.Gui.Visible = item == tab end; if item.Nav then item.Nav.TextColor3 = self.Library.Theme:Color(item == tab and "Text" or "Muted"); item.Nav.BackgroundColor3 = self.Library.Theme:Color(item == tab and "Component" or "Surface") end end
     return self
 end
 function Window:ApplyTheme()

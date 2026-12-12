@@ -1,1 +1,1 @@
-return require('Component')
+local Component = require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Popup", config, parent); item.ControlType = "Popup"; item.Open = function(self) self.Visible = true; return self end; item.Close = function(self) self.Visible = false; return self end; return item end; return M

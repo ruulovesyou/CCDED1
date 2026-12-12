@@ -32,6 +32,9 @@ end
 __ccd_factories["Factory"] = function(__ccd_require)
 local Component, Registry = __ccd_require("Component"), __ccd_require("Registry")
 local Factory = {}
+local Constructors = {
+    Button = __ccd_require("button"), Toggle = __ccd_require("toggle"), Slider = __ccd_require("slider"), Dropdown = __ccd_require("dropdown"), Textbox = __ccd_require("textbox"), Keybind = __ccd_require("keybind"), ColorPicker = __ccd_require("colorPicker"), Label = __ccd_require("label"), Paragraph = __ccd_require("paragraph"), Divider = __ccd_require("divider"), Stat = __ccd_require("stat"), Progress = __ccd_require("progress"), Console = __ccd_require("console"), Notification = __ccd_require("notification"), Toast = __ccd_require("toast"), Popup = __ccd_require("popup"), Tooltip = __ccd_require("tooltip"), Section = __ccd_require("section"), Group = __ccd_require("group")
+}
 
 local function windowOf(parent)
     local current = parent
@@ -100,7 +103,8 @@ local function method(kind)
     return function(parent, config)
         if type(config) == "string" then config = { Name = config } end
         config = config or {}
-        local item = Component.new(kind, config, parent)
+        local implementation = Constructors[kind]
+        local item = implementation and implementation.new(parent, config) or Component.new(kind, config, parent)
         parent.Children = parent.Children or Registry.new(); parent.Children:Add(item)
         if kind == "Section" or kind == "Group" then attach(item) end
         addGui(item, parent)
@@ -318,7 +322,7 @@ function Window:CreateTab(config)
 end
 function Window:Navigate(tab)
     self.ActiveTab = tab
-    for _, item in ipairs(self.Tabs._items or {}) do if item.Gui then item.Gui.Visible = item == tab end; if item.Nav then item.Nav.TextColor3 = self.Library.Theme:Color(item == tab and "Text" or "Muted"); item.Nav.BackgroundColor3 = self.Library.Theme:Color(item == tab and "Component" or "Surface") end end
+    for _, item in ipairs(self.Tabs.Items or {}) do if item.Gui then item.Gui.Visible = item == tab end; if item.Nav then item.Nav.TextColor3 = self.Library.Theme:Color(item == tab and "Text" or "Muted"); item.Nav.BackgroundColor3 = self.Library.Theme:Color(item == tab and "Component" or "Surface") end end
     return self
 end
 function Window:ApplyTheme()
@@ -332,6 +336,36 @@ function Window:Unload() if self.Gui then self.Gui:Destroy(); self.Gui = nil end
 return Window
 
 end
+__ccd_factories["button"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}
+function M.new(parent, config) local item = Component.new("Button", config, parent); item.ControlType = "Button"; item.Activate = function(self) self.Changed:Fire(self:Get(), nil, self) end; return item end
+return M
+
+end
+__ccd_factories["colorPicker"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}
+function M.new(parent, config) config = config or {}; local item = Component.new("ColorPicker", config, parent); item.ControlType = "ColorPicker"; item.Color = item:Get() or config.color or config.Color; item.SetColor = function(self, color) self.Color = color; return self:Set(color) end; return item end
+return M
+
+end
+__ccd_factories["console"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Console", config, parent); item.ControlType = "Console"; item.Lines = {}; item.Append = function(self, line) table.insert(self.Lines, line); return self end; return item end; return M
+
+end
+__ccd_factories["divider"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Divider", config, parent); item.ControlType = "Divider"; return item end; return M
+
+end
+__ccd_factories["dropdown"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}
+function M.new(parent, config) config = config or {}; local item = Component.new("Dropdown", config, parent); item.ControlType = "Dropdown"; item.Options = config.options or config.Options or {}; item:Set(item:Get() or item.Options[1], true); item.Select = function(self, value) for _, option in ipairs(self.Options) do if option == value then return self:Set(value) end end; return self end; item.ReplaceOptions = function(self, options) self.Options = options or {}; if self:Get() then self:Set(self.Options[1]) end; return self end; return item end
+return M
+
+end
+__ccd_factories["group"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Group", config, parent); item.ControlType = "Group"; return item end; return M
+
+end
 __ccd_factories["init"] = function(__ccd_require)
 local Signal, State, Theme, Runtime, Lifecycle, Registry = __ccd_require("Signal"), __ccd_require("State"), __ccd_require("Theme"), __ccd_require("Runtime"), __ccd_require("Lifecycle"), __ccd_require("Registry")
 local Window = __ccd_require("Window")
@@ -340,6 +374,82 @@ function Library:CreateWindow(config) if type(config) == "string" then config = 
 function Library:SetTheme(theme) self.Theme:Set(theme); return self end
 function Library:Destroy() self.Windows:Destroy(); self.Theme:Destroy() end
 return Library
+
+end
+__ccd_factories["keybind"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}
+function M.new(parent, config) config = config or {}; local item = Component.new("Keybind", config, parent); item.ControlType = "Keybind"; item.Key = item:Get() or config.key or config.Key; item.Capture = function(self, key) self.Key = key; return self:Set(key) end; item.Activate = function(self) self.Changed:Fire(self:Get(), "Activated", self) end; return item end
+return M
+
+end
+__ccd_factories["label"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Label", config, parent); item.ControlType = "Label"; return item end; return M
+
+end
+__ccd_factories["notification"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Notification", config, parent); item.ControlType = "Notification"; item.Dismiss = function(self) self:Remove() end; return item end; return M
+
+end
+__ccd_factories["paragraph"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Paragraph", config, parent); item.ControlType = "Paragraph"; item.Wrap = true; return item end; return M
+
+end
+__ccd_factories["popup"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Popup", config, parent); item.ControlType = "Popup"; item.Open = function(self) self.Visible = true; return self end; item.Close = function(self) self.Visible = false; return self end; return item end; return M
+
+end
+__ccd_factories["progress"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) config = config or {}; local item = Component.new("Progress", config, parent); item.ControlType = "Progress"; item.Min = config.min or 0; item.Max = config.max or 100; return item end; return M
+
+end
+__ccd_factories["section"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Section", config, parent); item.ControlType = "Section"; return item end; return M
+
+end
+__ccd_factories["sidebar"] = function(__ccd_require)
+return __ccd_require('Component')
+
+end
+__ccd_factories["slider"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}
+function M.new(parent, config) config = config or {}; local item = Component.new("Slider", config, parent); item.ControlType = "Slider"; item.Min = config.min or config.Min or 0; item.Max = config.max or config.Max or 100; item.Increment = config.increment or config.Increment or 1; item:Set(item:Get() or item.Min, true); item:SetValue = function(self, value) value = math.clamp(value, self.Min, self.Max); value = self.Min + math.floor((value - self.Min) / self.Increment + .5) * self.Increment; return self:Set(value) end; return item end
+return M
+
+end
+__ccd_factories["stat"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Stat", config, parent); item.ControlType = "Stat"; return item end; return M
+
+end
+__ccd_factories["tab"] = function(__ccd_require)
+return __ccd_require('Tab')
+
+end
+__ccd_factories["textbox"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}
+function M.new(parent, config) config = config or {}; local item = Component.new("Textbox", config, parent); item.ControlType = "Textbox"; item.Placeholder = config.placeholder or config.Placeholder or ""; item.Submit = function(self, value) return self:Set(value) end; return item end
+return M
+
+end
+__ccd_factories["titlebar"] = function(__ccd_require)
+return __ccd_require('Component')
+
+end
+__ccd_factories["toast"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Toast", config, parent); item.ControlType = "Toast"; item.Duration = (config or {}).duration or 3; return item end; return M
+
+end
+__ccd_factories["toggle"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}
+function M.new(parent, config) local item = Component.new("Toggle", config, parent); item.ControlType = "Toggle"; item:Set(item:Get() == true, true); item.Toggle = function(self) return self:Set(not self:Get()) end; return item end
+return M
+
+end
+__ccd_factories["tooltip"] = function(__ccd_require)
+local Component = __ccd_require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Tooltip", config, parent); item.ControlType = "Tooltip"; return item end; return M
+
+end
+__ccd_factories["window"] = function(__ccd_require)
+return __ccd_require('Window')
 
 end
 local function __ccd_require(name) if __ccd_modules[name] ~= nil then return __ccd_modules[name] end local factory = __ccd_factories[name] if not factory then error('missing bundled module: '..name) end local value = factory(__ccd_require) __ccd_modules[name] = value return value end

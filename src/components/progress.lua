@@ -1,1 +1,1 @@
-return require('Component')
+local Component = require("Component"); local M = {}; function M.new(parent, config) config = config or {}; local item = Component.new("Progress", config, parent); item.ControlType = "Progress"; item.Min = config.min or 0; item.Max = config.max or 100; return item end; return M

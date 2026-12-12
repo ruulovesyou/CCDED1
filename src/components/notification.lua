@@ -1,1 +1,1 @@
-return require('Component')
+local Component = require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Notification", config, parent); item.ControlType = "Notification"; item.Dismiss = function(self) self:Remove() end; return item end; return M

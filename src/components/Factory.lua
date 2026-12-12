@@ -1,5 +1,8 @@
 local Component, Registry = require("Component"), require("Registry")
 local Factory = {}
+local Constructors = {
+    Button = require("button"), Toggle = require("toggle"), Slider = require("slider"), Dropdown = require("dropdown"), Textbox = require("textbox"), Keybind = require("keybind"), ColorPicker = require("colorPicker"), Label = require("label"), Paragraph = require("paragraph"), Divider = require("divider"), Stat = require("stat"), Progress = require("progress"), Console = require("console"), Notification = require("notification"), Toast = require("toast"), Popup = require("popup"), Tooltip = require("tooltip"), Section = require("section"), Group = require("group")
+}
 
 local function windowOf(parent)
     local current = parent
@@ -68,7 +71,8 @@ local function method(kind)
     return function(parent, config)
         if type(config) == "string" then config = { Name = config } end
         config = config or {}
-        local item = Component.new(kind, config, parent)
+        local implementation = Constructors[kind]
+        local item = implementation and implementation.new(parent, config) or Component.new(kind, config, parent)
         parent.Children = parent.Children or Registry.new(); parent.Children:Add(item)
         if kind == "Section" or kind == "Group" then attach(item) end
         addGui(item, parent)

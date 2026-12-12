@@ -1,1 +1,3 @@
-return require('Component')
+local Component = require("Component"); local M = {}
+function M.new(parent, config) config = config or {}; local item = Component.new("Dropdown", config, parent); item.ControlType = "Dropdown"; item.Options = config.options or config.Options or {}; item:Set(item:Get() or item.Options[1], true); item.Select = function(self, value) for _, option in ipairs(self.Options) do if option == value then return self:Set(value) end end; return self end; item.ReplaceOptions = function(self, options) self.Options = options or {}; if self:Get() then self:Set(self.Options[1]) end; return self end; return item end
+return M

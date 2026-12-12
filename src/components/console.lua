@@ -1,1 +1,1 @@
-return require('Component')
+local Component = require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Console", config, parent); item.ControlType = "Console"; item.Lines = {}; item.Append = function(self, line) table.insert(self.Lines, line); return self end; return item end; return M

@@ -1,1 +1,1 @@
-return require('Component')
+local Component = require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Toast", config, parent); item.ControlType = "Toast"; item.Duration = (config or {}).duration or 3; return item end; return M

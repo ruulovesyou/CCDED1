@@ -1,1 +1,3 @@
-return require('Component')
+local Component = require("Component"); local M = {}
+function M.new(parent, config) config = config or {}; local item = Component.new("Slider", config, parent); item.ControlType = "Slider"; item.Min = config.min or config.Min or 0; item.Max = config.max or config.Max or 100; item.Increment = config.increment or config.Increment or 1; item:Set(item:Get() or item.Min, true); item:SetValue = function(self, value) value = math.clamp(value, self.Min, self.Max); value = self.Min + math.floor((value - self.Min) / self.Increment + .5) * self.Increment; return self:Set(value) end; return item end
+return M

@@ -1,1 +1,1 @@
-return require('Component')
+local Component = require("Component"); local M = {}; function M.new(parent, config) local item = Component.new("Paragraph", config, parent); item.ControlType = "Paragraph"; item.Wrap = true; return item end; return M
