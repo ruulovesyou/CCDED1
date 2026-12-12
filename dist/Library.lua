@@ -1,4 +1,4 @@
--- CCD_UI v1.0.0-alpha | executor standalone | static module factories
+-- CCD_UI v1.0.0-alpha | executor standalone | static module factories | runtime revision 2
 local __ccd_modules = {}
 local __ccd_factories = {}
 __ccd_factories["Component"] = function(__ccd_require)
