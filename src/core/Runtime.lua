@@ -10,6 +10,20 @@ function Runtime.new()
 end
 function Runtime:HasGui() return self.Gui ~= nil end
 function Runtime:Create(className) if not self.Gui then return { ClassName = className, Destroy = function() end } end; return self.Gui.new(className) end
+function Runtime:Tween(instance, duration, properties)
+    if not instance or type(instance.IsA) ~= "function" then return end
+    local ok, tweenService = pcall(function() return game:GetService("TweenService") end)
+    if not ok then return end
+    local tween = tweenService:Create(instance, TweenInfo.new(duration or 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), properties); tween:Play(); return tween
+end
+function Runtime:Corner(instance, radius)
+    if not instance or type(instance.IsA) ~= "function" or not instance:IsA("GuiObject") then return end
+    local corner = self:Create("UICorner"); corner.CornerRadius = UDim.new(0, radius or 6); corner.Parent = instance; return corner
+end
+function Runtime:Stroke(instance, color, transparency)
+    if not instance or type(instance.IsA) ~= "function" or not instance:IsA("GuiObject") then return end
+    local stroke = self:Create("UIStroke"); stroke.Color = color; stroke.Transparency = transparency or 0; stroke.Thickness = 1; stroke.Parent = instance; return stroke
+end
 function Runtime:GetContainer(requested)
     if requested then return requested end
     local ok, players = pcall(function() return game:GetService("Players") end)

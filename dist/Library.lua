@@ -60,8 +60,8 @@ end
 local function addGui(item, parent)
     local window = windowOf(parent)
     if not window or not window.Content then return end
-    local runtime = window.Library.Runtime
-    local gui = runtime:Create(guiClass(item.Kind)); gui.Name = item.Name; gui.Size = UDim2.new(1, -6, 0, 28); gui.BackgroundColor3 = Color3.fromRGB(36, 36, 36)
+    local runtime = window.Library.Runtime; local theme = window.Library.Theme
+    local gui = runtime:Create(guiClass(item.Kind)); gui.Name = item.Name; gui.Size = UDim2.new(1, -6, 0, item.Kind == "Paragraph" and 48 or 30); gui.BackgroundColor3 = theme:Color("Component")
     if not gui or type(gui.IsA) ~= "function" then return end
     local target = parent.Gui or window.Content
     gui.Parent = target
@@ -69,13 +69,26 @@ local function addGui(item, parent)
         gui.AutomaticSize = Enum.AutomaticSize.Y
         local layout = runtime:Create("UIListLayout"); layout.Padding = UDim.new(0, 6); layout.SortOrder = Enum.SortOrder.LayoutOrder; layout.Parent = gui
     elseif gui:IsA("TextLabel") or gui:IsA("TextButton") or gui:IsA("TextBox") then
-        gui.TextColor3 = Color3.fromRGB(238, 238, 238); gui.Text = tostring(item.Config.Text or item:Get() or item.Name)
+        gui.TextColor3 = theme:Color("Text"); gui.Text = tostring(item.Config.Text or item:Get() or item.Name); gui.Font = Enum.Font.Gotham; gui.TextSize = 12; gui.TextXAlignment = Enum.TextXAlignment.Left
+    end
+    runtime:Corner(gui, theme.Current.Window.Radius == 10 and 6 or 6); runtime:Stroke(gui, theme:Color("Border"), .35)
+    if gui:IsA("GuiButton") then
+        item.Lifecycle:Add(gui.MouseEnter:Connect(function() runtime:Tween(gui, theme.Current.Animation, { BackgroundColor3 = theme:Color("Hover") }) end))
+        item.Lifecycle:Add(gui.MouseLeave:Connect(function() runtime:Tween(gui, theme.Current.Animation, { BackgroundColor3 = theme:Color("Component") }) end))
+    end
+    item.Lifecycle:Add(theme.Changed:Connect(function()
+        if gui and gui.Parent then gui.BackgroundColor3 = theme:Color("Component"); if gui:IsA("TextLabel") or gui:IsA("TextButton") or gui:IsA("TextBox") then gui.TextColor3 = theme:Color("Text") end end
+    end))
+    if item.Kind == "Toggle" and gui:IsA("TextButton") then
+        local state = runtime:Create("Frame"); state.Name = "State"; state.Size = UDim2.fromOffset(10, 10); state.Position = UDim2.new(1, -18, .5, -5); state.BackgroundColor3 = theme:Color("Muted"); state.Parent = gui; runtime:Corner(state, 5); item.StateGui = state
+    elseif item.Kind == "Slider" and gui:IsA("TextLabel") then
+        local track = runtime:Create("Frame"); track.Name = "Track"; track.Size = UDim2.new(.35, 0, 0, 3); track.Position = UDim2.new(.62, 0, .5, -1); track.BackgroundColor3 = theme:Color("Border"); track.Parent = gui; runtime:Corner(track, 2)
     end
     item.Gui = gui
     if gui:IsA("GuiButton") then
         item.Lifecycle:Add(gui.Activated:Connect(function()
             if item.Disabled or item.Locked then return end
-            if item.Kind == "Toggle" then item:Set(not item:Get()) else item.Changed:Fire(item:Get(), nil, item) end
+            if item.Kind == "Toggle" then item:Set(not item:Get()); if item.StateGui then runtime:Tween(item.StateGui, theme.Current.Animation, { BackgroundColor3 = theme:Color(item:Get() and "Accent" or "Muted") }) end else item.Changed:Fire(item:Get(), nil, item) end
         end))
     elseif gui:IsA("TextBox") then
         item.Lifecycle:Add(gui.FocusLost:Connect(function() if not item.Disabled and not item.Locked then item:Set(gui.Text) end end))
@@ -141,6 +154,20 @@ function Runtime.new()
 end
 function Runtime:HasGui() return self.Gui ~= nil end
 function Runtime:Create(className) if not self.Gui then return { ClassName = className, Destroy = function() end } end; return self.Gui.new(className) end
+function Runtime:Tween(instance, duration, properties)
+    if not instance or type(instance.IsA) ~= "function" then return end
+    local ok, tweenService = pcall(function() return game:GetService("TweenService") end)
+    if not ok then return end
+    local tween = tweenService:Create(instance, TweenInfo.new(duration or 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), properties); tween:Play(); return tween
+end
+function Runtime:Corner(instance, radius)
+    if not instance or type(instance.IsA) ~= "function" or not instance:IsA("GuiObject") then return end
+    local corner = self:Create("UICorner"); corner.CornerRadius = UDim.new(0, radius or 6); corner.Parent = instance; return corner
+end
+function Runtime:Stroke(instance, color, transparency)
+    if not instance or type(instance.IsA) ~= "function" or not instance:IsA("GuiObject") then return end
+    local stroke = self:Create("UIStroke"); stroke.Color = color; stroke.Transparency = transparency or 0; stroke.Thickness = 1; stroke.Parent = instance; return stroke
+end
 function Runtime:GetContainer(requested)
     if requested then return requested end
     local ok, players = pcall(function() return game:GetService("Players") end)
@@ -229,15 +256,16 @@ return Tab
 
 end
 __ccd_factories["Theme"] = function(__ccd_require)
-local Theme = {}
-Theme.__index = Theme
-Theme.Default = {
-    Name = "Obsidian", Font = "Gotham", AnimationDuration = 0.24, Radius = 6,
-    Window = { Width = 540, Height = 320, Opacity = 0.94, Padding = 6, Radius = 12 },
-    Colors = { Background = "#0D0D0F", Surface = "#151518", Raised = "#262626", Text = "#F2F2F2", Muted = "#9999A3", Accent = "#D9D9DE", Border = "#303038" },
-}
-function Theme.new() return setmetatable({ Current = Theme.Default, Changed = __ccd_require("Signal").new() }, Theme) end
-function Theme:Set(theme) self.Current = theme; self.Changed:Fire(theme) end
+local Signal = __ccd_require("Signal")
+local Theme = {}; Theme.__index = Theme
+Theme.Dark = { Name = "dark", Font = "Gotham", Animation = 0.2, Window = { Width = 540, Height = 360, Radius = 10, Padding = 10 }, Colors = { Background = "#151515", Surface = "#202020", Component = "#262626", Hover = "#303030", Border = "#353535", Text = "#EEEEEE", Muted = "#999999", Accent = "#D4D4D4" } }
+Theme.Light = { Name = "light", Font = "Gotham", Animation = 0.2, Window = { Width = 540, Height = 360, Radius = 10, Padding = 10 }, Colors = { Background = "#F5F5F5", Surface = "#FFFFFF", Component = "#EAEAEA", Hover = "#DDDDDD", Border = "#CCCCCC", Text = "#171717", Muted = "#666666", Accent = "#333333" } }
+function Theme.new() return setmetatable({ Current = Theme.Dark, Changed = Signal.new() }, Theme) end
+function Theme:Set(theme) if type(theme) == "string" then theme = theme:lower() == "light" and Theme.Light or Theme.Dark end; if type(theme) ~= "table" then return self end; self.Current = theme; self.Changed:Fire(theme); return self end
+function Theme:Get() return self.Current end
+function Theme:Color(name)
+    local hex = self.Current.Colors[name] or name or "#FFFFFF"; hex = hex:gsub("#", ""); local r = tonumber(hex:sub(1,2), 16) or 255; local g = tonumber(hex:sub(3,4), 16) or 255; local b = tonumber(hex:sub(5,6), 16) or 255; return Color3.fromRGB(r, g, b)
+end
 function Theme:Destroy() self.Changed:Destroy() end
 return Theme
 
@@ -245,23 +273,61 @@ end
 __ccd_factories["Window"] = function(__ccd_require)
 local Component, Registry, Factory = __ccd_require("Component"), __ccd_require("Registry"), __ccd_require("Factory")
 local Window = {}; Window.__index = Window
+
+local function text(runtime, parent, name, value, size, position)
+    local label = runtime:Create("TextLabel"); label.Name = name; label.Text = value; label.Size = size; label.Position = position; label.BackgroundTransparency = 1; label.TextXAlignment = Enum.TextXAlignment.Left; label.Font = Enum.Font.Gotham; label.TextSize = 13; label.Parent = parent; return label
+end
+
 function Window.new(library, config)
     local self = setmetatable(Component.new("Window", config or {}), Window); self.Library = library; self.Tabs = Registry.new(); self.Minimized = false; self.Hidden = false
     self.Gui = library.Runtime:Mount(config)
-    if self.Gui then
-        local frame = library.Runtime:Create("Frame"); frame.Name = "Window"; frame.Size = UDim2.fromOffset(540, 360); frame.Position = UDim2.fromScale(.5, .5); frame.AnchorPoint = Vector2.new(.5, .5); frame.BackgroundColor3 = Color3.fromRGB(21,21,21); frame.Parent = self.Gui; self.Frame = frame
-        local title = library.Runtime:Create("TextLabel"); title.Name = "Title"; title.Text = self.Name; title.Size = UDim2.new(1, -24, 0, 30); title.Position = UDim2.fromOffset(12, 6); title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(238,238,238); title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = frame
-        local content = library.Runtime:Create("ScrollingFrame"); content.Name = "Content"; content.Position = UDim2.fromOffset(12, 42); content.Size = UDim2.new(1, -24, 1, -54); content.BackgroundTransparency = 1; content.AutomaticCanvasSize = Enum.AutomaticSize.Y; content.CanvasSize = UDim2.new(); content.Parent = frame; self.Content = content
-        local layout = library.Runtime:Create("UIListLayout"); layout.Padding = UDim.new(0, 6); layout.SortOrder = Enum.SortOrder.LayoutOrder; layout.Parent = content
-    end
+    if not self.Gui then return self end
+    local theme = library.Theme
+    local frame = library.Runtime:Create("Frame"); frame.Name = "Window"; frame.Size = UDim2.fromOffset(theme.Current.Window.Width, theme.Current.Window.Height); frame.Position = UDim2.fromScale(.5, .5); frame.AnchorPoint = Vector2.new(.5, .5); frame.BackgroundColor3 = theme:Color("Background"); frame.Parent = self.Gui; self.Frame = frame; library.Runtime:Corner(frame, theme.Current.Window.Radius); library.Runtime:Stroke(frame, theme:Color("Border"), .15)
+    local titlebar = library.Runtime:Create("Frame"); titlebar.Name = "Titlebar"; titlebar.Size = UDim2.new(1, 0, 0, 42); titlebar.BackgroundColor3 = theme:Color("Surface"); titlebar.Parent = frame; library.Runtime:Corner(titlebar, theme.Current.Window.Radius)
+    text(library.Runtime, titlebar, "Title", self.Name, UDim2.new(1, -120, 0, 20), UDim2.fromOffset(14, 7)).TextColor3 = theme:Color("Text")
+    local subtitle = config.subtitle or config.Subtitle; if subtitle then local s = text(library.Runtime, titlebar, "Subtitle", subtitle, UDim2.new(1, -120, 0, 14), UDim2.fromOffset(14, 24)); s.TextColor3 = theme:Color("Muted"); s.TextSize = 10 end
+    local hide = library.Runtime:Create("TextButton"); hide.Name = "Hide"; hide.Text = "—"; hide.Size = UDim2.fromOffset(28, 26); hide.Position = UDim2.new(1, -68, 0, 8); hide.BackgroundTransparency = 1; hide.TextColor3 = theme:Color("Muted"); hide.Parent = titlebar
+    local close = library.Runtime:Create("TextButton"); close.Name = "Close"; close.Text = "×"; close.Size = UDim2.fromOffset(28, 26); close.Position = UDim2.new(1, -36, 0, 8); close.BackgroundTransparency = 1; close.TextColor3 = theme:Color("Muted"); close.Parent = titlebar
+    self.Library.Runtime:Stroke(hide, theme:Color("Border"), 1); self.Library.Runtime:Stroke(close, theme:Color("Border"), 1)
+    self.Library.Runtime:Corner(hide, 6); self.Library.Runtime:Corner(close, 6)
+    self.Lifecycle:Add(hide.Activated:Connect(function() self:Hide() end)); self.Lifecycle:Add(close.Activated:Connect(function() self:Unload() end))
+    local body = library.Runtime:Create("Frame"); body.Name = "Body"; body.Position = UDim2.fromOffset(0, 42); body.Size = UDim2.new(1, 0, 1, -42); body.BackgroundTransparency = 1; body.Parent = frame; self.Body = body
+    local sidebar = library.Runtime:Create("Frame"); sidebar.Name = "Sidebar"; sidebar.Size = UDim2.fromOffset(132, 1); sidebar.Size = UDim2.new(0, 132, 1, 0); sidebar.BackgroundColor3 = theme:Color("Surface"); sidebar.Parent = body; self.Sidebar = sidebar
+    local sidebarLayout = library.Runtime:Create("UIListLayout"); sidebarLayout.Padding = UDim.new(0, 5); sidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder; sidebarLayout.Parent = sidebar
+    local pad = library.Runtime:Create("UIPadding"); pad.PaddingTop = UDim.new(0, 10); pad.PaddingLeft = UDim.new(0, 8); pad.PaddingRight = UDim.new(0, 8); pad.Parent = sidebar
+    local content = library.Runtime:Create("Frame"); content.Name = "Content"; content.Position = UDim2.fromOffset(132, 0); content.Size = UDim2.new(1, -132, 1, 0); content.BackgroundColor3 = theme:Color("Background"); content.Parent = body; self.Content = content
+    self.Lifecycle:Add(self.Library.Theme.Changed:Connect(function() self:ApplyTheme() end))
+    local restore = library.Runtime:Create("TextButton"); restore.Name = "Restore"; restore.Text = self.Name; restore.Size = UDim2.fromOffset(120, 28); restore.Position = UDim2.new(1, -130, 1, -38); restore.BackgroundColor3 = theme:Color("Surface"); restore.TextColor3 = theme:Color("Text"); restore.Visible = false; restore.Parent = self.Gui; library.Runtime:Corner(restore, 6); self.Lifecycle:Add(restore.Activated:Connect(function() self:Show() end)); self.Restore = restore
+    self._hideButton = hide; self._closeButton = close
     return self
 end
-function Window:CreateTab(config) if type(config) == "string" then config = { Name = config } end; local tab = setmetatable(Component.new("Tab", config, self), { __index = __ccd_require("Tab") }); tab.Window = self; self.Tabs:Add(tab); if not self.ActiveTab then self.ActiveTab = tab end; return tab end
-function Window:ToggleMinimize() self.Minimized = not self.Minimized; self.Changed:Fire("Minimized", self.Minimized); return self end
-function Window:Show() self.Hidden = false; return self end
-function Window:Hide() self.Hidden = true; return self end
-function Window:ToggleHide() self.Hidden = not self.Hidden; return self end
-function Window:Navigate(tab) self.ActiveTab = tab; return self end
+
+function Window:CreateTab(config)
+    if type(config) == "string" then config = { Name = config } end; config = config or {}
+    local tab = setmetatable(Component.new("Tab", config, self), { __index = __ccd_require("Tab") }); tab.Window = self; self.Tabs:Add(tab)
+    if self.Content then
+        local button = self.Library.Runtime:Create("TextButton"); button.Name = tab.Name .. "Nav"; button.Text = tab.Name; button.Size = UDim2.new(1, 0, 0, 30); button.BackgroundColor3 = self.Library.Theme:Color("Surface"); button.TextColor3 = self.Library.Theme:Color("Muted"); button.Font = Enum.Font.Gotham; button.TextSize = 12; button.Parent = self.Sidebar; self.Library.Runtime:Corner(button, 6)
+        local panel = self.Library.Runtime:Create("ScrollingFrame"); panel.Name = tab.Name; panel.Size = UDim2.new(1, -20, 1, -20); panel.Position = UDim2.fromOffset(10, 10); panel.BackgroundTransparency = 1; panel.ScrollBarThickness = 3; panel.AutomaticCanvasSize = Enum.AutomaticSize.Y; panel.CanvasSize = UDim2.new(); panel.Visible = false; panel.Parent = self.Content
+        local padding = self.Library.Runtime:Create("UIPadding"); padding.PaddingTop = UDim.new(0, 2); padding.PaddingBottom = UDim.new(0, 2); padding.PaddingLeft = UDim.new(0, 2); padding.PaddingRight = UDim.new(0, 2); padding.Parent = panel
+        local layout = self.Library.Runtime:Create("UIListLayout"); layout.Padding = UDim.new(0, 5); layout.SortOrder = Enum.SortOrder.LayoutOrder; layout.Parent = panel
+        tab.Gui = panel; tab.Nav = button; self.Lifecycle:Add(button.Activated:Connect(function() self:Navigate(tab) end))
+        if not self.ActiveTab then self:Navigate(tab) end
+    elseif not self.ActiveTab then self.ActiveTab = tab end
+    return tab
+end
+function Window:Navigate(tab)
+    self.ActiveTab = tab
+    for _, item in ipairs(self.Tabs._items or {}) do if item.Gui then item.Gui.Visible = item == tab end; if item.Nav then item.Nav.TextColor3 = self.Library.Theme:Color(item == tab and "Text" or "Muted"); item.Nav.BackgroundColor3 = self.Library.Theme:Color(item == tab and "Component" or "Surface") end end
+    return self
+end
+function Window:ApplyTheme()
+    if not self.Frame then return end; local theme = self.Library.Theme; self.Frame.BackgroundColor3 = theme:Color("Background"); self.Content.BackgroundColor3 = theme:Color("Background"); self.Sidebar.BackgroundColor3 = theme:Color("Surface")
+end
+function Window:ToggleMinimize() self.Minimized = not self.Minimized; if self.Body then self.Body.Visible = not self.Minimized end; self.Changed:Fire("Minimized", self.Minimized); return self end
+function Window:Show() self.Hidden = false; if self.Frame then self.Frame.Visible = true end; if self.Restore then self.Restore.Visible = false end; return self end
+function Window:Hide() self.Hidden = true; if self.Frame then self.Frame.Visible = false end; if self.Restore then self.Restore.Visible = true end; return self end
+function Window:ToggleHide() if self.Hidden then return self:Show() else return self:Hide() end end
 function Window:Unload() if self.Gui then self.Gui:Destroy(); self.Gui = nil end; return self:Destroy() end
 return Window
 
