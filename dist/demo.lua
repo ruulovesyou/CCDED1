@@ -274,53 +274,61 @@ return Library
 
 end
 local function __ccd_require(name) if __ccd_modules[name] ~= nil then return __ccd_modules[name] end local factory = __ccd_factories[name] if not factory then error('missing bundled module: '..name) end local value = factory(__ccd_require) __ccd_modules[name] = value return value end
--- Standalone executor loader:
--- local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/ruulovesyou/CCDED1/main/dist/Library.lua"))()
+-- CCD_UI standalone showcase.
 local Library = __ccd_require("init")
-assert(Library, "Load dist/Library.lua before running this example")
 
-local window = Library:CreateWindow({ name = "CCD_UI component gallery", subtitle = "Every public component", theme = "dark" })
-local controls = window:CreateTab({ name = "Controls" })
-local display = window:CreateTab({ name = "Display" })
-local overlays = window:CreateTab({ name = "Overlays" })
+local window = Library:CreateWindow({
+    name = "CCD_UI Showcase",
+    subtitle = "Rayfield Gen2-style API example",
+    theme = "dark",
+    icon = "rbxassetid://0",
+})
 
--- Structural: Tab, Section, and Group.
-local inputSection = controls:CreateSection({ name = "Interactive components" })
-local inputGroup = inputSection:CreateGroup({ name = "Input group", layout = "vertical" })
+local controls = window:CreateTab({ name = "Controls", icon = "settings" })
+local display = window:CreateTab({ name = "Display", icon = "info" })
+local layout = window:CreateTab({ name = "Layout", icon = "layout" })
+local overlays = window:CreateTab({ name = "Overlays", icon = "bell" })
+local settings = window:CreateTab({ name = "Settings", icon = "sliders" })
 
--- Interactive: Button, Toggle, Slider, Dropdown, Textbox/Input, Keybind, ColorPicker.
-inputGroup:CreateButton({ name = "Button", callback = function() print("button pressed") end })
-inputGroup:CreateToggle({ name = "Toggle", value = false, callback = print })
-inputGroup:CreateSlider({ name = "Slider", value = 50, min = 0, max = 100, increment = 1 })
-inputGroup:CreateDropdown({ name = "Dropdown", value = "One", options = { "One", "Two", "Three" } })
-inputGroup:CreateTextbox({ name = "Textbox", placeholder = "Type here" })
-inputGroup:CreateInput({ name = "Input alias", placeholder = "Also a textbox" })
-inputGroup:CreateKeybind({ name = "Keybind" })
-inputGroup:CreateColorPicker({ name = "Color picker", value = Color3.fromRGB(212, 212, 212) })
+-- Controls: constructors work directly on tabs; wrappers are optional.
+controls:CreateButton({ name = "Say hello", icon = "hand", callback = function() print("Hello from CCD_UI") end })
+local enabled = controls:CreateToggle({ name = "Enabled", value = true, callback = function(value) print("Enabled:", value) end })
+controls:CreateSlider({ name = "Volume", value = 65, min = 0, max = 100, increment = 5, callback = function(value) print("Volume:", value) end })
+controls:CreateDropdown({ name = "Profile", value = "Balanced", options = { "Quiet", "Balanced", "Performance" }, callback = function(value) print("Profile:", value) end })
+controls:CreateTextbox({ name = "Display name", value = "Builder", placeholder = "Enter a name", callback = function(value) print("Name:", value) end })
+controls:CreateKeybind({ name = "Quick action", value = "RightShift", callback = function(value) print("Keybind:", value) end })
+controls:CreateColorPicker({ name = "Accent color", value = Color3.fromRGB(212, 212, 212), callback = function(value) print("Accent changed", value) end })
 
--- Display: Label, Paragraph, Divider, Stat, Progress, Console.
-local displaySection = display:CreateSection({ name = "Display components" })
-displaySection:CreateLabel({ name = "Label", value = "A short piece of text" })
-displaySection:CreateParagraph({ name = "Paragraph", value = "Wrapped descriptive text for a longer explanation." })
-displaySection:CreateDivider({ name = "Divider" })
-displaySection:CreateStat({ name = "Stat", value = 128 })
-displaySection:CreateProgress({ name = "Progress", value = 72, max = 100 })
-displaySection:CreateConsole({ name = "Console", value = "[INFO] Console output" })
+-- Display.
+display:CreateLabel({ name = "Status", value = "All systems nominal" })
+display:CreateParagraph({ name = "About", value = "A compact, standalone Luau interface with no ModuleScript setup." })
+display:CreateDivider({ name = "Metrics" })
+display:CreateStat({ name = "Active users", value = 128 })
+display:CreateProgress({ name = "Task progress", value = 72, min = 0, max = 100 })
+display:CreateConsole({ name = "Console", value = "[INFO] Showcase loaded" })
 
--- Overlays: Notification, Toast, Popup, Tooltip.
-local overlaySection = overlays:CreateSection({ name = "Overlay components" })
-overlaySection:CreateNotification({ name = "Notification", value = "A dismissible notification" })
-overlaySection:CreateToast({ name = "Toast", value = "A lightweight timed message" })
-overlaySection:CreatePopup({ name = "Popup", value = "A modal dialog" })
-overlaySection:CreateTooltip({ name = "Tooltip", value = "Contextual help text" })
+-- Layout: Sections and Groups are optional organization helpers.
+local section = layout:CreateSection({ name = "Optional section" })
+section:CreateLabel({ name = "Section label", value = "Components can also live in a section." })
+local group = layout:CreateGroup({ name = "Optional group" })
+group:CreateButton({ name = "Grouped action", callback = function() print("Grouped action") end })
+group:CreateToggle({ name = "Grouped toggle", value = false })
 
--- Getter/setter, locking, silent updates, visibility, and cleanup contracts.
-local apiToggle = inputGroup:CreateToggle({ name = "API test", value = false })
-apiToggle:OnChanged(function(value) print("API test:", value) end)
-apiToggle:Set(true)
-apiToggle:Set(false, true)
-apiToggle:Lock("Locked by showcase")
-apiToggle:Unlock()
-window:Hide(); window:Show()
+-- Overlays.
+overlays:CreateNotification({ name = "Notification", value = "Settings saved successfully" })
+overlays:CreateToast({ name = "Toast", value = "This is a lightweight message" })
+overlays:CreatePopup({ name = "Popup", value = "This is a modal-style dialog" })
+overlays:CreateTooltip({ name = "Tooltip", value = "Helpful context appears here" })
+
+-- Settings and lifecycle contracts.
+settings:CreateButton({ name = "Use light theme", callback = function() Library:SetTheme("light") end })
+settings:CreateButton({ name = "Use dark theme", callback = function() Library:SetTheme("dark") end })
+settings:CreateButton({ name = "Hide window", callback = function() window:Hide() end })
+settings:CreateButton({ name = "Show window", callback = function() window:Show() end })
+settings:CreateButton({ name = "Read enabled value", callback = function() print("Enabled:", enabled:Get()) end })
+settings:CreateButton({ name = "Enable silently", callback = function() enabled:Set(true, true) end })
+settings:CreateButton({ name = "Lock enabled", callback = function() enabled:Lock("Demo lock") end })
+settings:CreateButton({ name = "Unlock enabled", callback = function() enabled:Unlock() end })
+settings:CreateButton({ name = "Unload", callback = function() window:Unload() end })
 
 return Library
