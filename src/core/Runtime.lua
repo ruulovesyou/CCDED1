@@ -2,8 +2,8 @@ local Runtime = {}
 Runtime.__index = Runtime
 function Runtime.new()
     local self = setmetatable({}, Runtime)
-    local ok, instanceFactory = pcall(function() return Instance end)
-    self.Gui = ok and instanceFactory and instanceFactory.new and instanceFactory or nil
+    local ok = pcall(function() self.Gui = Instance end)
+    if not ok or not self.Gui or type(self.Gui.new) ~= "function" then self.Gui = nil end
     local inputOk = pcall(function() return game:GetService("UserInputService") end)
     self.UserInput = inputOk
     return self
