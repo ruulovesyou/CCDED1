@@ -10,5 +10,5 @@ const header = `-- bebebe UI Library v0.1.0-alpha | self-contained bundle | gene
 const out = `${header}return __bebebe_require("init")\n`;
 const demoSource = (await readFile(path.join(root, 'example.lua'), 'utf8')).replace(/^local Library = require\("src"\)\r?\n/, 'local Library = __bebebe_require("init")\n');
 const demo = `${header}${demoSource}`;
-await mkdir(path.join(root, 'dist'), { recursive: true }); await writeFile(path.join(root, 'dist', 'Library.lua'), out); await writeFile(path.join(root, 'demo.lua'), demo);
+await mkdir(path.join(root, 'dist'), { recursive: true }); await writeFile(path.join(root, 'dist', 'Library.lua'), out); await writeFile(path.join(root, 'dist', 'demo.lua'), demo); await writeFile(path.join(root, 'demo.lua'), demo);
 console.log(`bundled ${files.length} modules -> dist/Library.lua`);

@@ -4,7 +4,9 @@ const required = ['Signal','State','Theme','Runtime','Lifecycle','Component','Re
 for (const name of required) if (!bundle.includes(`"${name}"`)) throw new Error(`missing module ${name}`);
 const example = await readFile(new URL('../example.lua', import.meta.url), 'utf8');
 const demo = await readFile(new URL('../demo.lua', import.meta.url), 'utf8');
+const distDemo = await readFile(new URL('../dist/demo.lua', import.meta.url), 'utf8');
 for (const name of ['Button','Toggle','Checkbox','Slider','Dropdown','MultiSelectDropdown','Textbox','Keybind','ColorPicker','RadioGroup','CheckboxGroup','Label','Paragraph','Badge','ProgressBar','ImageViewer','Tooltip','Modal','ConfirmationDialog','Notification','ContextMenu','Search','Favorites','Settings']) if (!example.includes(`Create${name}`)) throw new Error(`missing API ${name}`);
 if (!demo.includes('local Library = __bebebe_require("init")') || demo.length < 10000) throw new Error('demo is not standalone bundled output');
+if (distDemo !== demo) throw new Error('dist/demo.lua differs from demo.lua');
 if (/\brequire\s*\(/.test(bundle) || /\brequire\s*\(/.test(demo)) throw new Error('bundled artifacts contain relative require calls');
 console.log(`bundle smoke passed; ${required.length} modules and 25 component APIs present`);
