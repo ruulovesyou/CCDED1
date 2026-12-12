@@ -5,11 +5,12 @@ const files = [];
 async function walk(dir) { for (const e of (await readdir(dir, { withFileTypes: true })).sort((a,b)=>a.name.localeCompare(b.name))) { const p = path.join(dir, e.name); if (e.isDirectory()) await walk(p); else if (e.name.endsWith('.lua')) files.push(p); } }
 await walk(path.join(root, 'src'));
 const modules = {};
-for (const file of files) { const key = path.basename(file, '.lua'); modules[key] = (await readFile(file, 'utf8')).replace(/\brequire\s*\(/g, '__bebebe_require('); }
-const entries = Object.keys(modules).sort().map(k => `__bebebe_sources[${JSON.stringify(k)}] = ${JSON.stringify(modules[k])}`).join('\n');
-const header = `-- CCD_UI v1.0.0-alpha | deterministic self-contained bundle\nlocal __bebebe_modules = {}\nlocal __bebebe_sources = {}\n${entries}\nlocal function __bebebe_require(name) if __bebebe_modules[name] then return __bebebe_modules[name] end local source = __bebebe_sources[name] if not source then error('missing bundled module: '..name) end local chunk, err = loadstring(source, '@' .. name .. '.lua') if not chunk then error(err) end if setfenv then setfenv(chunk, setmetatable({ __bebebe_require = __bebebe_require }, { __index = _G })) end local value = chunk() __bebebe_modules[name] = value return value end\n`;
-const out = `${header}return __bebebe_require("init")\n`;
-const demoSource = (await readFile(path.join(root, 'example.lua'), 'utf8')).replace(/^local Library = require\("src"\)\r?\n/, 'local Library = __bebebe_require("init")\n');
+const include = files.filter(file => !/[\\/]utility[\\/]|[\\/]themes[\\/]|[\\/]components[\\/](button|colorPicker|console|divider|dropdown|group|keybind|label|notification|paragraph|popup|progress|section|sidebar|slider|stat|tab|textbox|titlebar|toast|toggle|tooltip|window)\.lua$/.test(file));
+for (const file of include) { const key = path.basename(file, '.lua'); if (modules[key]) throw new Error(`duplicate module identifier: ${key}`); modules[key] = (await readFile(file, 'utf8')).replace(/\brequire\s*\(/g, '__ccd_require('); }
+const factories = Object.keys(modules).sort().map(k => `__ccd_factories[${JSON.stringify(k)}] = function(__ccd_require)\n${modules[k]}\nend`).join('\n');
+const header = `-- CCD_UI v1.0.0-alpha | executor standalone | static module factories\nlocal __ccd_modules = {}\nlocal __ccd_factories = {}\n${factories}\nlocal function __ccd_require(name) if __ccd_modules[name] ~= nil then return __ccd_modules[name] end local factory = __ccd_factories[name] if not factory then error('missing bundled module: '..name) end local value = factory(__ccd_require) __ccd_modules[name] = value return value end\n`;
+const out = `${header}return __ccd_require("init")\n`;
+const demoSource = (await readFile(path.join(root, 'example.lua'), 'utf8')).replace(/^local Library = .*\r?\n/m, 'local Library = __ccd_require("init")\n');
 const demo = `${header}${demoSource}`;
 await mkdir(path.join(root, 'dist'), { recursive: true }); await writeFile(path.join(root, 'dist', 'Library.lua'), out); await writeFile(path.join(root, 'dist', 'demo.lua'), demo); await writeFile(path.join(root, 'demo.lua'), demo);
 console.log(`bundled ${files.length} modules -> dist/Library.lua`);

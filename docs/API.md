@@ -1,5 +1,11 @@
 # API
 
+Load the standalone artifact from an executor:
+
+```lua
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/ruulovesyou/CCDED1/main/dist/Library.lua"))()
+```
+
 `Library:CreateWindow(config)` creates a window. Configuration accepts `name`/`Name`, `subtitle`, `theme`, and `sidebarLayout`.
 
 Windows provide `CreateTab`, `Navigate`, `Show`, `Hide`, `ToggleHide`, `ToggleMinimise`, `ChangeTheme`, `Save`, `Load`, `Get`, `Set`, and `Unload`.

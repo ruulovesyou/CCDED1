@@ -1,21 +1,23 @@
-local Library = require("src")
-local window = Library:CreateWindow("bebebe v3", { Size = { 540, 320 } })
+-- Executor usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/ruulovesyou/CCDED1/main/dist/Library.lua"))()
+
+
+
+local Library = Library or (getgenv and getgenv().CCD_UI)
+assert(Library, "Use the public loadstring(HttpGet(...)) loader before running this example")
+local window = Library:CreateWindow({ name = "CCD_UI showcase", subtitle = "v1.0.0-alpha", theme = "dark" })
 local tab = window:CreateTab("Dashboard")
 tab:CreateSubTab("Overview")
 local left = tab:CreateSection("Controls")
 local right = tab:CreateSection("Inspection")
 for _, item in ipairs({
-    left:CreateButton("Apply", { Callback = function() print("apply") end }),
-    left:CreateToggle("Enabled", { Default = true, Callback = function(value) print("enabled", value) end }),
-    left:CreateCheckbox("Safe mode", { Default = true }),
-    left:CreateSlider("Opacity", { Default = 94, Min = 0, Max = 100 }),
-    left:CreateDropdown("Profile", { Default = "Default" }),
-    left:CreateMultiSelectDropdown("Tags", { Default = {} }),
-    left:CreateTextbox("Name"), left:CreateKeybind("Hotkey"), left:CreateColorPicker("Accent"),
-    right:CreateRadioGroup("Mode"), right:CreateCheckboxGroup("Features"), right:CreateLabel("Status"),
-    right:CreateParagraph("All components use shared tokens and lifecycle cleanup."), right:CreateBadge("ALPHA"),
-    right:CreateProgressBar("Progress", { Default = 72 }), right:CreateImageViewer("Preview"), right:CreateTooltip("Help"),
-    right:CreateModal("Details"), right:CreateConfirmationDialog("Confirm"), right:CreateNotification("Ready"),
-    right:CreateContextMenu("Actions"), right:CreateSearch("Search"), right:CreateFavorites("Favorites"), right:CreateSettings("Settings"),
+    left:CreateButton({ name = "Apply", callback = function() print("apply") end }),
+    left:CreateToggle({ name = "Enabled", value = true, callback = function(value) print("enabled", value) end }),
+    left:CreateSlider({ name = "Opacity", value = 94, min = 0, max = 100 }),
+    left:CreateDropdown({ name = "Profile", value = "Default", options = { "Default", "Compact" } }),
+    left:CreateTextbox({ name = "Name", placeholder = "Display name" }), left:CreateKeybind({ name = "Hotkey" }), left:CreateColorPicker({ name = "Accent" }),
+    right:CreateLabel({ name = "Status", value = "Ready" }),
+    right:CreateParagraph({ name = "About", value = "Standalone executor UI with lifecycle cleanup." }),
+    right:CreateProgress({ name = "Progress", value = 72 }), right:CreateTooltip({ name = "Help", value = "Contextual help" }),
+    right:CreateNotification({ name = "Ready", value = "Showcase loaded" }), right:CreatePopup({ name = "Details" }),
 }) do item:OnChanged(function(key, value) print(item.Name, key, value) end) end
 return Library

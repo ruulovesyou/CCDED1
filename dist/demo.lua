@@ -1,70 +1,241 @@
--- CCD_UI v1.0.0-alpha | deterministic self-contained bundle
-local __bebebe_modules = {}
-local __bebebe_sources = {}
-__bebebe_sources["Component"] = "local State, Signal, Lifecycle = __bebebe_require(\"State\"), __bebebe_require(\"Signal\"), __bebebe_require(\"Lifecycle\")\r\nlocal Component = {}; Component.__index = Component\r\nfunction Component.new(kind, config, parent)\r\n    config = config or {}\r\n    local self = setmetatable({ Kind = kind, Name = config.Name or config.name or kind, Config = config, Changed = Signal.new(), Lifecycle = Lifecycle.new(), State = State.new(), Disabled = false, Locked = false, Destroyed = false, Parent = parent }, Component)\r\n    self.value = config.Value ~= nil and config.Value or config.value\r\n    if self.value ~= nil then self.State:Set(\"Value\", self.value) end\r\n    self.State.Changed:Connect(function(key, value, old) if key == \"Value\" then self.value = value end; self.Changed:Fire(value, old, self) end)\r\n    return self\r\nend\r\nfunction Component:Get() return self.State:Get(\"Value\") end\r\nfunction Component:Set(value, silent) if not self.Destroyed and not self.Locked then self.State:Set(\"Value\", value, silent) end; return self end\r\nfunction Component:OnChanged(callback) return self.Changed:Connect(callback) end\r\nfunction Component:Lock(reason) self.Locked = true; self.LockReason = reason; return self end\r\nfunction Component:Unlock() self.Locked = false; self.LockReason = nil; return self end\r\nfunction Component:IsLocked() return self.Locked end\r\nfunction Component:SetDisabled(value) self.Disabled = value == true; return self end\r\nComponent.Remove = function(self) return self:Destroy() end\r\nComponent.MoveTo = function(self, index) self.Index = index; return self end\r\nComponent.MoveToTop = function(self) return self:MoveTo(1) end\r\nComponent.MoveToBottom = function(self) return self:MoveTo(math.huge) end\r\nComponent.MoveUp = function(self) return self:MoveTo((self.Index or 1) - 1) end\r\nComponent.MoveDown = function(self) return self:MoveTo((self.Index or 0) + 1) end\r\nfunction Component:Destroy() if self.Destroyed then return end; self.Destroyed = true; self.Lifecycle:Destroy(); self.Changed:Destroy(); self.State:Destroy() end\r\nreturn Component\r\n"
-__bebebe_sources["Factory"] = "local Component, Registry = __bebebe_require(\"Component\"), __bebebe_require(\"Registry\")\r\nlocal Factory = {}\r\nlocal function method(kind)\r\n    return function(parent, config)\r\n        if type(config) == \"string\" then config = { Name = config } end\r\n        local item = Component.new(kind, config, parent)\r\n        item.Parent = parent; parent.Children = parent.Children or Registry.new(); parent.Children:Add(item)\r\n        if config and config.Default ~= nil then item:Set(config.Default, true) end\r\n        if config and (config.Callback or config.callback) then item:OnChanged(function(value) if not item.Disabled then pcall(config.Callback or config.callback, value, item) end end) end\r\n        return item\r\n    end\r\nend\r\nfor _, kind in ipairs({ \"Button\", \"Toggle\", \"Slider\", \"Dropdown\", \"Textbox\", \"Keybind\", \"ColorPicker\", \"Label\", \"Paragraph\", \"Divider\", \"Stat\", \"Progress\", \"Console\", \"Notification\", \"Toast\", \"Popup\", \"Tooltip\", \"Section\", \"Group\" }) do Factory[\"Create\" .. kind] = method(kind) end\r\nFactory.CreateInput = Factory.CreateTextbox\r\nreturn Factory\r\n"
-__bebebe_sources["Lifecycle"] = "local Lifecycle = {}\r\nLifecycle.__index = Lifecycle\r\nfunction Lifecycle.new() return setmetatable({ _items = {}, _destroyed = false }, Lifecycle) end\r\nfunction Lifecycle:Add(item) if self._destroyed then return item end; table.insert(self._items, item); return item end\r\nfunction Lifecycle:Destroy()\r\n    if self._destroyed then return end; self._destroyed = true\r\n    for i = #self._items, 1, -1 do local item = self._items[i]; if type(item) == \"function\" then pcall(item) elseif item.Destroy then pcall(function() item:Destroy() end) elseif item.Disconnect then pcall(function() item:Disconnect() end) end end\r\n    table.clear(self._items)\r\nend\r\nreturn Lifecycle\r\n"
-__bebebe_sources["Registry"] = "local Registry = {}; Registry.__index = Registry\r\nfunction Registry.new() return setmetatable({ Items = {} }, Registry) end\r\nfunction Registry:Add(item) table.insert(self.Items, item); return item end\r\nfunction Registry:Find(name) for _, item in ipairs(self.Items) do if item.Name == name then return item end end end\r\nfunction Registry:Destroy() for _, item in ipairs(self.Items) do item:Destroy() end; table.clear(self.Items) end\r\nreturn Registry\r\n"
-__bebebe_sources["Runtime"] = "local Runtime = {}\r\nRuntime.__index = Runtime\r\nfunction Runtime.new()\r\n    local self = setmetatable({}, Runtime)\r\n    self.Gui = rawget(_G, \"Instance\") and Instance or nil\r\n    self.UserInput = rawget(_G, \"game\") and pcall(function() return game:GetService(\"UserInputService\") end) or false\r\n    return self\r\nend\r\nfunction Runtime:HasGui() return self.Gui ~= nil end\r\nfunction Runtime:Create(className) if not self.Gui then return { ClassName = className } end; return self.Gui.new(className) end\r\nfunction Runtime:Protect(callback, ...) return pcall(callback, ...) end\r\nreturn Runtime\r\n"
-__bebebe_sources["Signal"] = "local Signal = {}\r\nSignal.__index = Signal\r\n\r\nfunction Signal.new()\r\n    return setmetatable({ _listeners = {}, _next = 0, _destroyed = false }, Signal)\r\nend\r\n\r\nfunction Signal:Connect(callback)\r\n    assert(type(callback) == \"function\", \"Signal callback must be a function\")\r\n    if self._destroyed then return { Disconnect = function() end } end\r\n    self._next += 1\r\n    local id = self._next\r\n    self._listeners[id] = callback\r\n    local connection = { Connected = true }\r\n    function connection:Disconnect()\r\n        if self.Connected then self.Connected = false; self._signal._listeners[id] = nil end\r\n    end\r\n    connection._signal = self\r\n    return connection\r\nend\r\n\r\nfunction Signal:Fire(...)\r\n    if self._destroyed then return end\r\n    for _, callback in pairs(self._listeners) do pcall(callback, ...) end\r\nend\r\n\r\nfunction Signal:Destroy()\r\n    self._destroyed = true\r\n    table.clear(self._listeners)\r\nend\r\n\r\nreturn Signal\r\n"
-__bebebe_sources["State"] = "local Signal = __bebebe_require(\"Signal\")\r\nlocal State = {}\r\nState.__index = State\r\n\r\nfunction State.new(initial)\r\n    return setmetatable({ _values = initial or {}, Changed = Signal.new() }, State)\r\nend\r\nfunction State:Get(key) return self._values[key] end\r\nfunction State:Set(key, value, silent)\r\n    if self._values[key] == value then return value end\r\n    local old = self._values[key]; self._values[key] = value; if not silent then self.Changed:Fire(key, value, old) end; return value\r\nend\r\nfunction State:Destroy() self.Changed:Destroy(); table.clear(self._values) end\r\nreturn State\r\n"
-__bebebe_sources["Storage"] = "local Storage = {}; Storage.__index = Storage\r\nfunction Storage.new() return setmetatable({ Data = {} }, Storage) end\r\nfunction Storage:Save(name, data) self.Data[name] = data; return true end\r\nfunction Storage:Load(name) return self.Data[name] end\r\nfunction Storage:Delete(name) self.Data[name] = nil end\r\nreturn Storage\r\n"
-__bebebe_sources["Tab"] = "local Component, Registry, Factory = __bebebe_require(\"Component\"), __bebebe_require(\"Registry\"), __bebebe_require(\"Factory\")\r\nlocal Tab = {}; Tab.__index = Tab\r\nfunction Tab:CreateSubTab(config) if type(config) == \"string\" then config = { Name = config } end; local item = Component.new(\"SubTab\", config, self); item.Parent = self; self.SubTabs = self.SubTabs or Registry.new(); self.SubTabs:Add(item); return item end\r\nfunction Tab:CreateSection(config) if type(config) == \"string\" then config = { Name = config } end; local section = Component.new(\"Section\", config, self); section.Parent = self; self.Sections = self.Sections or Registry.new(); self.Sections:Add(section); for key, fn in pairs(Factory) do section[key] = fn end; return section end\r\nfunction Tab:Destroy() if self.SubTabs then self.SubTabs:Destroy() end; if self.Sections then self.Sections:Destroy() end; Component.Destroy(self) end\r\nreturn Tab\r\n"
-__bebebe_sources["Theme"] = "local Theme = {}\r\nTheme.__index = Theme\r\nTheme.Default = {\r\n    Name = \"Obsidian\", Font = \"Gotham\", AnimationDuration = 0.24, Radius = 6,\r\n    Window = { Width = 540, Height = 320, Opacity = 0.94, Padding = 6, Radius = 12 },\r\n    Colors = { Background = \"#0D0D0F\", Surface = \"#151518\", Raised = \"#262626\", Text = \"#F2F2F2\", Muted = \"#9999A3\", Accent = \"#D9D9DE\", Border = \"#303038\" },\r\n}\r\nfunction Theme.new() return setmetatable({ Current = Theme.Default, Changed = __bebebe_require(\"Signal\").new() }, Theme) end\r\nfunction Theme:Set(theme) self.Current = theme; self.Changed:Fire(theme) end\r\nfunction Theme:Destroy() self.Changed:Destroy() end\r\nreturn Theme\r\n"
-__bebebe_sources["Window"] = "local Component, Registry, Factory = __bebebe_require(\"Component\"), __bebebe_require(\"Registry\"), __bebebe_require(\"Factory\")\r\nlocal Window = {}; Window.__index = Window\r\nfunction Window.new(library, config)\r\n    local self = setmetatable(Component.new(\"Window\", config or {}), Window); self.Library = library; self.Tabs = Registry.new(); self.Minimized = false; self.Hidden = false; return self\r\nend\r\nfunction Window:CreateTab(config) if type(config) == \"string\" then config = { Name = config } end; local tab = setmetatable(Component.new(\"Tab\", config, self), { __index = __bebebe_require(\"Tab\") }); tab.Window = self; self.Tabs:Add(tab); if not self.ActiveTab then self.ActiveTab = tab end; return tab end\r\nfunction Window:ToggleMinimize() self.Minimized = not self.Minimized; self.Changed:Fire(\"Minimized\", self.Minimized); return self end\r\nfunction Window:Show() self.Hidden = false; return self end\r\nfunction Window:Hide() self.Hidden = true; return self end\r\nfunction Window:ToggleHide() self.Hidden = not self.Hidden; return self end\r\nfunction Window:Navigate(tab) self.ActiveTab = tab; return self end\r\nfunction Window:Unload() return self:Destroy() end\r\nreturn Window\r\n"
-__bebebe_sources["button"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["colorPicker"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["console"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["dark"] = "return { Name = 'dark', Tokens = __bebebe_require('tokens') }\n"
-__bebebe_sources["divider"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["dropdown"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["group"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["init"] = "local themes = { dark = __bebebe_require('dark'), light = __bebebe_require('light') }; return themes\n"
-__bebebe_sources["keybind"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["label"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["lifecycle"] = "return __bebebe_require('Lifecycle')\n"
-__bebebe_sources["light"] = "local t = __bebebe_require('tokens'); return { Name = 'light', Tokens = { Background = '#F5F5F5', Panel = '#FFFFFF', Surface = '#EAEAEA', Hover = '#DDDDDD', Border = '#CCCCCC', Text = '#171717', Muted = '#666666', Accent = '#333333', Radius = t.Radius, ComponentRadius = t.ComponentRadius, Spacing = t.Spacing, Padding = t.Padding, Animation = t.Animation } }\n"
-__bebebe_sources["notification"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["paragraph"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["popup"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["progress"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["registry"] = "return __bebebe_require('Registry')\n"
-__bebebe_sources["runtime"] = "return __bebebe_require('Runtime')\n"
-__bebebe_sources["section"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["sidebar"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["signal"] = "return __bebebe_require('Signal')\n"
-__bebebe_sources["slider"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["stat"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["state"] = "return __bebebe_require('State')\n"
-__bebebe_sources["storage"] = "return __bebebe_require('Storage')\n"
-__bebebe_sources["tab"] = "return __bebebe_require('Tab')\n"
-__bebebe_sources["textbox"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["titlebar"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["toast"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["toggle"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["tokens"] = "return { WindowSize = {540, 360}, Background = '#151515', Panel = '#1C1C1C', Surface = '#242424', Hover = '#303030', Border = '#353535', Text = '#EEEEEE', Muted = '#999999', Accent = '#D4D4D4', Radius = 10, ComponentRadius = 6, Spacing = 6, Padding = 12, Animation = 0.18 }\n"
-__bebebe_sources["tooltip"] = "return __bebebe_require('Component')\n"
-__bebebe_sources["validation"] = "local M = {}; function M.config(value) if type(value) == 'string' then return { Name = value } end; return value or {} end; return M\n"
-__bebebe_sources["window"] = "return __bebebe_require('Window')\n"
-local function __bebebe_require(name) if __bebebe_modules[name] then return __bebebe_modules[name] end local source = __bebebe_sources[name] if not source then error('missing bundled module: '..name) end local chunk, err = loadstring(source, '@' .. name .. '.lua') if not chunk then error(err) end if setfenv then setfenv(chunk, setmetatable({ __bebebe_require = __bebebe_require }, { __index = _G })) end local value = chunk() __bebebe_modules[name] = value return value end
-local Library = __bebebe_require("init")
-local window = Library:CreateWindow("bebebe v3", { Size = { 540, 320 } })
+-- CCD_UI v1.0.0-alpha | executor standalone | static module factories
+local __ccd_modules = {}
+local __ccd_factories = {}
+__ccd_factories["Component"] = function(__ccd_require)
+local State, Signal, Lifecycle = __ccd_require("State"), __ccd_require("Signal"), __ccd_require("Lifecycle")
+local Component = {}; Component.__index = Component
+function Component.new(kind, config, parent)
+    config = config or {}
+    local self = setmetatable({ Kind = kind, Name = config.Name or config.name or kind, Config = config, Changed = Signal.new(), Lifecycle = Lifecycle.new(), State = State.new(), Disabled = false, Locked = false, Destroyed = false, Parent = parent }, Component)
+    self.value = config.Value ~= nil and config.Value or config.value
+    if self.value ~= nil then self.State:Set("Value", self.value) end
+    self.State.Changed:Connect(function(key, value, old) if key == "Value" then self.value = value end; self.Changed:Fire(value, old, self) end)
+    return self
+end
+function Component:Get() return self.State:Get("Value") end
+function Component:Set(value, silent) if not self.Destroyed and not self.Locked then self.State:Set("Value", value, silent) end; return self end
+function Component:OnChanged(callback) return self.Changed:Connect(callback) end
+function Component:Lock(reason) self.Locked = true; self.LockReason = reason; return self end
+function Component:Unlock() self.Locked = false; self.LockReason = nil; return self end
+function Component:IsLocked() return self.Locked end
+function Component:SetDisabled(value) self.Disabled = value == true; return self end
+Component.Remove = function(self) return self:Destroy() end
+Component.MoveTo = function(self, index) self.Index = index; return self end
+Component.MoveToTop = function(self) return self:MoveTo(1) end
+Component.MoveToBottom = function(self) return self:MoveTo(math.huge) end
+Component.MoveUp = function(self) return self:MoveTo((self.Index or 1) - 1) end
+Component.MoveDown = function(self) return self:MoveTo((self.Index or 0) + 1) end
+function Component:Destroy() if self.Destroyed then return end; self.Destroyed = true; self.Lifecycle:Destroy(); self.Changed:Destroy(); self.State:Destroy() end
+return Component
+
+end
+__ccd_factories["Factory"] = function(__ccd_require)
+local Component, Registry = __ccd_require("Component"), __ccd_require("Registry")
+local Factory = {}
+local function method(kind)
+    return function(parent, config)
+        if type(config) == "string" then config = { Name = config } end
+        local item = Component.new(kind, config, parent)
+        item.Parent = parent; parent.Children = parent.Children or Registry.new(); parent.Children:Add(item)
+        if parent.Window and parent.Window.Content then item.Gui = parent.Window.Library.Runtime:Create(kind == "Button" and "TextButton" or "TextLabel"); item.Gui.Name = item.Name; item.Gui.Text = tostring(config and (config.Text or config.Value or config.value or item.Name) or item.Name); item.Gui.Size = UDim2.new(1, -6, 0, 28); item.Gui.BackgroundColor3 = Color3.fromRGB(36,36,36); item.Gui.TextColor3 = Color3.fromRGB(238,238,238); item.Gui.Parent = parent.Window.Content end
+        if config and config.Default ~= nil then item:Set(config.Default, true) end
+        if item.Gui and item.Gui:IsA("TextButton") then item.Gui.Activated:Connect(function() if not item.Disabled then if kind == "Toggle" then item:Set(not item:Get()) else item.Changed:Fire(item:Get(), nil, item) end end end) end
+        if config and (config.Callback or config.callback) then item:OnChanged(function(value) if not item.Disabled then pcall(config.Callback or config.callback, value, item) end end) end
+        return item
+    end
+end
+for _, kind in ipairs({ "Button", "Toggle", "Slider", "Dropdown", "Textbox", "Keybind", "ColorPicker", "Label", "Paragraph", "Divider", "Stat", "Progress", "Console", "Notification", "Toast", "Popup", "Tooltip", "Section", "Group" }) do Factory["Create" .. kind] = method(kind) end
+Factory.CreateInput = Factory.CreateTextbox
+return Factory
+
+end
+__ccd_factories["Lifecycle"] = function(__ccd_require)
+local Lifecycle = {}
+Lifecycle.__index = Lifecycle
+function Lifecycle.new() return setmetatable({ _items = {}, _destroyed = false }, Lifecycle) end
+function Lifecycle:Add(item) if self._destroyed then return item end; table.insert(self._items, item); return item end
+function Lifecycle:Destroy()
+    if self._destroyed then return end; self._destroyed = true
+    for i = #self._items, 1, -1 do local item = self._items[i]; if type(item) == "function" then pcall(item) elseif item.Destroy then pcall(function() item:Destroy() end) elseif item.Disconnect then pcall(function() item:Disconnect() end) end end
+    table.clear(self._items)
+end
+return Lifecycle
+
+end
+__ccd_factories["Registry"] = function(__ccd_require)
+local Registry = {}; Registry.__index = Registry
+function Registry.new() return setmetatable({ Items = {} }, Registry) end
+function Registry:Add(item) table.insert(self.Items, item); return item end
+function Registry:Find(name) for _, item in ipairs(self.Items) do if item.Name == name then return item end end end
+function Registry:Destroy() for _, item in ipairs(self.Items) do item:Destroy() end; table.clear(self.Items) end
+return Registry
+
+end
+__ccd_factories["Runtime"] = function(__ccd_require)
+local Runtime = {}
+Runtime.__index = Runtime
+function Runtime.new()
+    local self = setmetatable({}, Runtime)
+    self.Gui = rawget(_G, "Instance") and Instance or nil
+    self.UserInput = rawget(_G, "game") and pcall(function() return game:GetService("UserInputService") end) or false
+    return self
+end
+function Runtime:HasGui() return self.Gui ~= nil end
+function Runtime:Create(className) if not self.Gui then return { ClassName = className, Destroy = function() end } end; return self.Gui.new(className) end
+function Runtime:GetContainer(requested)
+    if requested then return requested end
+    local ok, players = pcall(function() return game:GetService("Players") end)
+    if ok and players.LocalPlayer then return players.LocalPlayer:FindFirstChildOfClass("PlayerGui") end
+    return nil
+end
+function Runtime:Mount(config)
+    local parent = self:GetContainer(config and (config.Parent or config.parent))
+    if not parent then return nil end
+    local gui = self:Create("ScreenGui"); gui.Name = "CCD_UI"; gui.ResetOnSpawn = false; gui.Parent = parent
+    return gui
+end
+function Runtime:Protect(callback, ...) return pcall(callback, ...) end
+return Runtime
+
+end
+__ccd_factories["Signal"] = function(__ccd_require)
+local Signal = {}
+Signal.__index = Signal
+
+function Signal.new()
+    return setmetatable({ _listeners = {}, _next = 0, _destroyed = false }, Signal)
+end
+
+function Signal:Connect(callback)
+    assert(type(callback) == "function", "Signal callback must be a function")
+    if self._destroyed then return { Disconnect = function() end } end
+    self._next += 1
+    local id = self._next
+    self._listeners[id] = callback
+    local connection = { Connected = true }
+    function connection:Disconnect()
+        if self.Connected then self.Connected = false; self._signal._listeners[id] = nil end
+    end
+    connection._signal = self
+    return connection
+end
+
+function Signal:Fire(...)
+    if self._destroyed then return end
+    for _, callback in pairs(self._listeners) do pcall(callback, ...) end
+end
+
+function Signal:Destroy()
+    self._destroyed = true
+    table.clear(self._listeners)
+end
+
+return Signal
+
+end
+__ccd_factories["State"] = function(__ccd_require)
+local Signal = __ccd_require("Signal")
+local State = {}
+State.__index = State
+
+function State.new(initial)
+    return setmetatable({ _values = initial or {}, Changed = Signal.new() }, State)
+end
+function State:Get(key) return self._values[key] end
+function State:Set(key, value, silent)
+    if self._values[key] == value then return value end
+    local old = self._values[key]; self._values[key] = value; if not silent then self.Changed:Fire(key, value, old) end; return value
+end
+function State:Destroy() self.Changed:Destroy(); table.clear(self._values) end
+return State
+
+end
+__ccd_factories["Storage"] = function(__ccd_require)
+local Storage = {}; Storage.__index = Storage
+function Storage.new() return setmetatable({ Data = {} }, Storage) end
+function Storage:Save(name, data) self.Data[name] = data; return true end
+function Storage:Load(name) return self.Data[name] end
+function Storage:Delete(name) self.Data[name] = nil end
+return Storage
+
+end
+__ccd_factories["Tab"] = function(__ccd_require)
+local Component, Registry, Factory = __ccd_require("Component"), __ccd_require("Registry"), __ccd_require("Factory")
+local Tab = {}; Tab.__index = Tab
+function Tab:CreateSubTab(config) if type(config) == "string" then config = { Name = config } end; local item = Component.new("SubTab", config, self); item.Parent = self; self.SubTabs = self.SubTabs or Registry.new(); self.SubTabs:Add(item); return item end
+function Tab:CreateSection(config) if type(config) == "string" then config = { Name = config } end; local section = Component.new("Section", config, self); section.Parent = self; self.Sections = self.Sections or Registry.new(); self.Sections:Add(section); for key, fn in pairs(Factory) do section[key] = fn end; return section end
+function Tab:Destroy() if self.SubTabs then self.SubTabs:Destroy() end; if self.Sections then self.Sections:Destroy() end; Component.Destroy(self) end
+return Tab
+
+end
+__ccd_factories["Theme"] = function(__ccd_require)
+local Theme = {}
+Theme.__index = Theme
+Theme.Default = {
+    Name = "Obsidian", Font = "Gotham", AnimationDuration = 0.24, Radius = 6,
+    Window = { Width = 540, Height = 320, Opacity = 0.94, Padding = 6, Radius = 12 },
+    Colors = { Background = "#0D0D0F", Surface = "#151518", Raised = "#262626", Text = "#F2F2F2", Muted = "#9999A3", Accent = "#D9D9DE", Border = "#303038" },
+}
+function Theme.new() return setmetatable({ Current = Theme.Default, Changed = __ccd_require("Signal").new() }, Theme) end
+function Theme:Set(theme) self.Current = theme; self.Changed:Fire(theme) end
+function Theme:Destroy() self.Changed:Destroy() end
+return Theme
+
+end
+__ccd_factories["Window"] = function(__ccd_require)
+local Component, Registry, Factory = __ccd_require("Component"), __ccd_require("Registry"), __ccd_require("Factory")
+local Window = {}; Window.__index = Window
+function Window.new(library, config)
+    local self = setmetatable(Component.new("Window", config or {}), Window); self.Library = library; self.Tabs = Registry.new(); self.Minimized = false; self.Hidden = false
+    self.Gui = library.Runtime:Mount(config)
+    if self.Gui then
+        local frame = library.Runtime:Create("Frame"); frame.Name = "Window"; frame.Size = UDim2.fromOffset(540, 360); frame.Position = UDim2.fromScale(.5, .5); frame.AnchorPoint = Vector2.new(.5, .5); frame.BackgroundColor3 = Color3.fromRGB(21,21,21); frame.Parent = self.Gui; self.Frame = frame
+        local title = library.Runtime:Create("TextLabel"); title.Name = "Title"; title.Text = self.Name; title.Size = UDim2.new(1, -24, 0, 30); title.Position = UDim2.fromOffset(12, 6); title.BackgroundTransparency = 1; title.TextColor3 = Color3.fromRGB(238,238,238); title.TextXAlignment = Enum.TextXAlignment.Left; title.Parent = frame
+        local content = library.Runtime:Create("ScrollingFrame"); content.Name = "Content"; content.Position = UDim2.fromOffset(12, 42); content.Size = UDim2.new(1, -24, 1, -54); content.BackgroundTransparency = 1; content.AutomaticCanvasSize = Enum.AutomaticSize.Y; content.CanvasSize = UDim2.new(); content.Parent = frame; self.Content = content
+    end
+    return self
+end
+function Window:CreateTab(config) if type(config) == "string" then config = { Name = config } end; local tab = setmetatable(Component.new("Tab", config, self), { __index = __ccd_require("Tab") }); tab.Window = self; self.Tabs:Add(tab); if not self.ActiveTab then self.ActiveTab = tab end; return tab end
+function Window:ToggleMinimize() self.Minimized = not self.Minimized; self.Changed:Fire("Minimized", self.Minimized); return self end
+function Window:Show() self.Hidden = false; return self end
+function Window:Hide() self.Hidden = true; return self end
+function Window:ToggleHide() self.Hidden = not self.Hidden; return self end
+function Window:Navigate(tab) self.ActiveTab = tab; return self end
+function Window:Unload() if self.Gui then self.Gui:Destroy(); self.Gui = nil end; return self:Destroy() end
+return Window
+
+end
+__ccd_factories["init"] = function(__ccd_require)
+local Signal, State, Theme, Runtime, Lifecycle, Registry = __ccd_require("Signal"), __ccd_require("State"), __ccd_require("Theme"), __ccd_require("Runtime"), __ccd_require("Lifecycle"), __ccd_require("Registry")
+local Window = __ccd_require("Window")
+local Library = { Version = "1.0.0-alpha", Runtime = Runtime.new(), Theme = Theme.new(), Windows = Registry.new(), Signals = Signal, State = State }
+function Library:CreateWindow(config) if type(config) == "string" then config = { Name = config } end; local window = Window.new(self, config or {}); self.Windows:Add(window); return window end
+function Library:SetTheme(theme) self.Theme:Set(theme); return self end
+function Library:Destroy() self.Windows:Destroy(); self.Theme:Destroy() end
+return Library
+
+end
+local function __ccd_require(name) if __ccd_modules[name] ~= nil then return __ccd_modules[name] end local factory = __ccd_factories[name] if not factory then error('missing bundled module: '..name) end local value = factory(__ccd_require) __ccd_modules[name] = value return value end
+-- Executor usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/ruulovesyou/CCDED1/main/dist/Library.lua"))()
+
+
+
+local Library = __ccd_require("init")
+assert(Library, "Use the public loadstring(HttpGet(...)) loader before running this example")
+local window = Library:CreateWindow({ name = "CCD_UI showcase", subtitle = "v1.0.0-alpha", theme = "dark" })
 local tab = window:CreateTab("Dashboard")
 tab:CreateSubTab("Overview")
 local left = tab:CreateSection("Controls")
 local right = tab:CreateSection("Inspection")
 for _, item in ipairs({
-    left:CreateButton("Apply", { Callback = function() print("apply") end }),
-    left:CreateToggle("Enabled", { Default = true, Callback = function(value) print("enabled", value) end }),
-    left:CreateCheckbox("Safe mode", { Default = true }),
-    left:CreateSlider("Opacity", { Default = 94, Min = 0, Max = 100 }),
-    left:CreateDropdown("Profile", { Default = "Default" }),
-    left:CreateMultiSelectDropdown("Tags", { Default = {} }),
-    left:CreateTextbox("Name"), left:CreateKeybind("Hotkey"), left:CreateColorPicker("Accent"),
-    right:CreateRadioGroup("Mode"), right:CreateCheckboxGroup("Features"), right:CreateLabel("Status"),
-    right:CreateParagraph("All components use shared tokens and lifecycle cleanup."), right:CreateBadge("ALPHA"),
-    right:CreateProgressBar("Progress", { Default = 72 }), right:CreateImageViewer("Preview"), right:CreateTooltip("Help"),
-    right:CreateModal("Details"), right:CreateConfirmationDialog("Confirm"), right:CreateNotification("Ready"),
-    right:CreateContextMenu("Actions"), right:CreateSearch("Search"), right:CreateFavorites("Favorites"), right:CreateSettings("Settings"),
+    left:CreateButton({ name = "Apply", callback = function() print("apply") end }),
+    left:CreateToggle({ name = "Enabled", value = true, callback = function(value) print("enabled", value) end }),
+    left:CreateSlider({ name = "Opacity", value = 94, min = 0, max = 100 }),
+    left:CreateDropdown({ name = "Profile", value = "Default", options = { "Default", "Compact" } }),
+    left:CreateTextbox({ name = "Name", placeholder = "Display name" }), left:CreateKeybind({ name = "Hotkey" }), left:CreateColorPicker({ name = "Accent" }),
+    right:CreateLabel({ name = "Status", value = "Ready" }),
+    right:CreateParagraph({ name = "About", value = "Standalone executor UI with lifecycle cleanup." }),
+    right:CreateProgress({ name = "Progress", value = 72 }), right:CreateTooltip({ name = "Help", value = "Contextual help" }),
+    right:CreateNotification({ name = "Ready", value = "Showcase loaded" }), right:CreatePopup({ name = "Details" }),
 }) do item:OnChanged(function(key, value) print(item.Name, key, value) end) end
 return Library
