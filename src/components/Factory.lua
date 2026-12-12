@@ -1,22 +1,65 @@
 local Component, Registry = require("Component"), require("Registry")
 local Factory = {}
+
+local function windowOf(parent)
+    local current = parent
+    while current do
+        if current.Kind == "Window" then return current end
+        current = current.Parent
+    end
+end
+
+local function attach(container)
+    for name, constructor in pairs(Factory) do
+        if type(constructor) == "function" then
+            container[name] = function(self, config) return constructor(self, config) end
+        end
+    end
+    return container
+end
+
+local function guiClass(kind)
+    if kind == "Button" or kind == "Toggle" or kind == "Dropdown" or kind == "Keybind" or kind == "ColorPicker" then return "TextButton" end
+    if kind == "Textbox" then return "TextBox" end
+    if kind == "Section" or kind == "Group" then return "Frame" end
+    return "TextLabel"
+end
+
+local function addGui(item, parent)
+    local window = windowOf(parent)
+    if not window or not window.Content then return end
+    local runtime = window.Library.Runtime
+    local gui = runtime:Create(guiClass(item.Kind)); gui.Name = item.Name; gui.Size = UDim2.new(1, -6, 0, 28); gui.BackgroundColor3 = Color3.fromRGB(36, 36, 36); gui.TextColor3 = Color3.fromRGB(238, 238, 238); gui.Parent = window.Content
+    if gui:IsA("GuiButton") or gui:IsA("TextBox") then gui.Text = tostring(item.Config.Text or item:Get() or item.Name) end
+    item.Gui = gui
+    if gui:IsA("GuiButton") then
+        gui.Activated:Connect(function()
+            if item.Disabled or item.Locked then return end
+            if item.Kind == "Toggle" then item:Set(not item:Get()) else item.Changed:Fire(item:Get(), nil, item) end
+        end)
+    elseif gui:IsA("TextBox") then
+        gui.FocusLost:Connect(function() if not item.Disabled and not item.Locked then item:Set(gui.Text) end end)
+    end
+end
+
 local function method(kind)
     return function(parent, config)
         if type(config) == "string" then config = { Name = config } end
+        config = config or {}
         local item = Component.new(kind, config, parent)
-        item.Parent = parent; parent.Children = parent.Children or Registry.new(); parent.Children:Add(item)
-        if kind == "Section" or kind == "Group" then
-            for childName, childConstructor in pairs(Factory) do
-                item[childName] = function(self, childConfig) return childConstructor(self, childConfig) end
-            end
-        end
-        if parent.Window and parent.Window.Content then item.Gui = parent.Window.Library.Runtime:Create(kind == "Button" and "TextButton" or "TextLabel"); item.Gui.Name = item.Name; item.Gui.Text = tostring(config and (config.Text or config.Value or config.value or item.Name) or item.Name); item.Gui.Size = UDim2.new(1, -6, 0, 28); item.Gui.BackgroundColor3 = Color3.fromRGB(36,36,36); item.Gui.TextColor3 = Color3.fromRGB(238,238,238); item.Gui.Parent = parent.Window.Content end
-        if config and config.Default ~= nil then item:Set(config.Default, true) end
-        if item.Gui and item.Gui:IsA("TextButton") then item.Gui.Activated:Connect(function() if not item.Disabled then if kind == "Toggle" then item:Set(not item:Get()) else item.Changed:Fire(item:Get(), nil, item) end end end) end
-        if config and (config.Callback or config.callback) then item:OnChanged(function(value) if not item.Disabled then pcall(config.Callback or config.callback, value, item) end end) end
+        parent.Children = parent.Children or Registry.new(); parent.Children:Add(item)
+        if kind == "Section" or kind == "Group" then attach(item) end
+        addGui(item, parent)
+        if config.Default ~= nil and config.value == nil and config.Value == nil then item:Set(config.Default, true) end
+        local callback = config.Callback or config.callback
+        if callback then item:OnChanged(function(value) if not item.Disabled then pcall(callback, value, item) end end) end
         return item
     end
 end
-for _, kind in ipairs({ "Button", "Toggle", "Slider", "Dropdown", "Textbox", "Keybind", "ColorPicker", "Label", "Paragraph", "Divider", "Stat", "Progress", "Console", "Notification", "Toast", "Popup", "Tooltip", "Section", "Group" }) do Factory["Create" .. kind] = method(kind) end
+
+for _, kind in ipairs({ "Button", "Toggle", "Slider", "Dropdown", "Textbox", "Keybind", "ColorPicker", "Label", "Paragraph", "Divider", "Stat", "Progress", "Console", "Notification", "Toast", "Popup", "Tooltip", "Section", "Group" }) do
+    Factory["Create" .. kind] = method(kind)
+end
 Factory.CreateInput = Factory.CreateTextbox
+Factory.Attach = attach
 return Factory
